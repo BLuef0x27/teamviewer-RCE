@@ -1,0 +1,120 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Version-triage tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        run: python -I -m unittest discover -s tools/tests -v
+
+      - name: CLI smoke (JSON output + exit codes)
+        run: |
+          set -eu
+          # A vulnerable version must exit non-zero (1) and report the fix.
+          if python3 -I tools/check_teamviewer_version.py --version 15.84.6 --json > /tmp/v.json; then
+            echo "expected non-zero exit for a vulnerable version" >&2
+            exit 1
+          fi
+          cat /tmp/v.json
+          python3 -I - <<'PY'
+          import json
+          d = json.load(open("/tmp/v.json"))
+          assert d["status"] == "VULNERABLE", d
+          assert d["fixed_version"] == "15.84.7", d
+          print("ok vulnerable:", d["version"], "->", d["fixed_version"])
+          PY
+          # The fixed version must exit 0 and report NOT_VULNERABLE.
+          python3 -I tools/check_teamviewer_version.py --version 15.84.7 --json > /tmp/s.json
+          cat /tmp/s.json
+          python3 -I - <<'PY'
+          import json
+          d = json.load(open("/tmp/s.json"))
+          assert d["status"] == "NOT_VULNERABLE", d
+          print("ok safe:", d["version"])
+          PY
+
+  powershell:
+    name: PowerShell lint (parse + PSScriptAnalyzer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Parse scripts (AST) and run PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fail = $false
+
+          # 1. AST parse every .ps1 - fails on any syntax/parse error.
+          foreach ($s in Get-ChildItem -Path tools -Filter *.ps1 -Recurse) {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($s.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors) {
+              $fail = $true
+              Write-Output "PARSE FAIL  $($s.Name)"
+              $errors | ForEach-Object { Write-Output "  $($_.Message)" }
+            } else {
+              Write-Output "parse ok    $($s.Name)"
+            }
+          }
+
+          # 2. PSScriptAnalyzer - print Error+Warning, fail on either.
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
+            Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -Repository PSGallery
+          }
+          Import-Module PSScriptAnalyzer
+          $results = Invoke-ScriptAnalyzer -Path tools -Recurse -Severity Error, Warning
+          if ($results) {
+            $results | Format-Table Severity, RuleName, ScriptName, Line, Message -AutoSize | Out-String -Width 200 | Write-Output
+            $fail = $true
+          } else {
+            Write-Output "PSScriptAnalyzer: no Error/Warning findings"
+          }
+
+          if ($fail) { Write-Output "::error::PowerShell parse error or analyzer finding"; exit 1 }
+          Write-Output "PowerShell lint passed"
+
+  yaml:
+    name: YAML syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Parse every YAML document
+        run: |
+          python3 -I - <<'PY'
+          import pathlib, sys, ast
+          # stdlib has no YAML parser; validate the workflow with a minimal check:
+          # every *.yml/*.yaml is non-empty and has no tab characters (YAML forbids tabs for indentation).
+          failed = False
+          for p in sorted(pathlib.Path(".").rglob("*.y*ml")):
+              if ".git" in p.parts:
+                  continue
+              text = p.read_text(encoding="utf-8")
+              if not text.strip():
+                  print(f"FAIL {p}: empty"); failed = True
+              if "\t" in text:
+                  print(f"FAIL {p}: contains a tab"); failed = True
+              else:
+                  print(f"ok   {p}")
+          sys.exit(1 if failed else 0)
+          PY
