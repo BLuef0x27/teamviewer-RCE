@@ -1,10 +1,15 @@
-# teamviewer-detection-kit
+# teamviewer-RCE
 
-[![validate](https://github.com/BLuef0x27/teamviewer-detection-kit/actions/workflows/validate.yml/badge.svg)](https://github.com/BLuef0x27/teamviewer-detection-kit/actions/workflows/validate.yml)
+[![validate](https://github.com/BLuef0x27/teamviewer-RCE/actions/workflows/validate.yml/badge.svg)](https://github.com/BLuef0x27/teamviewer-RCE/actions/workflows/validate.yml)
 
-Blue-team **triage and hunting** kit for critical TeamViewer client vulnerabilities, starting
-with **CVE-2026-125690** — a **CVSS 10.0** unauthenticated remote-code-execution *chain* in the
+Blue-team **triage and hunting** kit for critical remote-code-execution CVEs in the TeamViewer
+clients, starting with **CVE-2026-125690** — a **CVSS 10.0** unauthenticated RCE *chain* in the
 TeamViewer **Remote, Tensor and ONE** clients.
+
+> **TeamViewer is legitimate remote-access software.** This kit is about the *vulnerability* —
+> finding unpatched clients and abuse of the flaw — **not** about detecting TeamViewer as a
+> threat. (Contrast the tool-detection kits for genuinely malicious frameworks.) The name says
+> "RCE," not "detection," for exactly that reason.
 
 > **Scope — read this.** TeamViewer **deliberately withheld the technical details** of
 > CVE-2026-125690 to give customers time to patch, and the client speaks a proprietary,
