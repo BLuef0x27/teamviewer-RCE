@@ -1,0 +1,43 @@
+// =============================================================================
+// TeamViewer RCE Kit - TeamViewer / QuickSupport binary run from an unmanaged path
+// Platform : Microsoft Defender XDR (Advanced Hunting) / Microsoft Sentinel
+// Table    : DeviceProcessEvents
+// ATT&CK   : T1219 (Remote Access Software), T1570 (Lateral Tool Transfer)
+// Purpose  : BEHAVIORAL hunt - NOT a CVE-2026-125690 signature. Surfaces
+//            portable / QuickSupport TeamViewer binaries executing from
+//            user-writable or temp locations - a common way to run remote-
+//            access tooling without a managed install, and a way an unpatched,
+//            attacker-staged client reaches the network. Pair with version
+//            triage (tools/) to flag the ones that are also VULNERABLE.
+// Tuning   : Allow-list your sanctioned install directories up front. Some
+//            support teams ship QuickSupport deliberately - confirm against
+//            your software policy before escalating. Leads, not alerts.
+// =============================================================================
+let lookback = 7d;
+let TeamViewerBinaries = dynamic([
+    "teamviewer.exe", "teamviewer_service.exe", "tv_w32.exe", "tv_x64.exe",
+    "teamviewer_desktop.exe", "teamviewerqs.exe", "teamviewerqs_x64.exe",
+    "teamviewerd", "teamviewer"
+]);
+// User-writable / temp locations where a managed TeamViewer install never lives.
+let UnmanagedPathMarkers = dynamic([
+    @"\downloads\", @"\appdata\local\temp\", @"\temp\", @"\users\public\",
+    @"\windows\temp\", "/tmp/", "/var/tmp/", "/dev/shm/", "/downloads/"
+]);
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| extend ProcName = tolower(FileName), FolderLower = tolower(FolderPath)
+| where ProcName in~ (TeamViewerBinaries)
+| where FolderLower has_any (UnmanagedPathMarkers)
+| project
+    Timestamp,
+    DeviceName,
+    Process = FileName,
+    FolderPath,
+    ProcessCommandLine,
+    InitiatingProcess = InitiatingProcessFileName,
+    InitiatingProcessCommandLine,
+    AccountName = InitiatingProcessAccountName,
+    DeviceId,
+    ReportId
+| sort by Timestamp desc

@@ -39,6 +39,7 @@ Full facts, the complete fixed-version matrix, exploitation status and compensat
 
 ```
 detections/CVE-2026-125690-IOCs.md   Source-cited facts, fixed-version matrix, detection posture
+detections/siem-edr/                 Microsoft Sentinel / Defender XDR behavioral hunts (KQL) - NOT CVE signatures
 tools/check_teamviewer_version.py    Cross-platform (stdlib) version-triage scanner
 tools/Check-TeamViewerVersion.ps1    Windows version-triage (reads HKLM, read-only)
 tools/tests/                         Unit tests for the version-triage logic
@@ -78,7 +79,8 @@ the scanner through your config-management tool and alert on exit `1`.
 2. **Inventory** with the `tools/` scanners and chase down every `VULNERABLE` host.
 3. **Reduce exposure**: keep connection-approval on, restrict inbound reachability to clients,
    enforce allowlists/2FA, remove legacy installs.
-4. **Hunt** for abuse/post-compromise with `hunting/HUNTING.md` — as leads, tuned to baseline.
+4. **Hunt** for abuse/post-compromise with `hunting/HUNTING.md` and the ready-to-run
+   Sentinel / Defender XDR KQL in `detections/siem-edr/` — as leads, tuned to baseline.
 
 ## Sources
 

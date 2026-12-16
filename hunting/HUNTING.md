@@ -24,6 +24,12 @@ A TeamViewer process launching a scripting host or downloader, especially shortl
 inbound connection, is worth immediate triage. (Baseline: some admin workflows legitimately
 drive scripts through TeamViewer — confirm the operator and the session.)
 
+A ready-to-run query for this is in
+[`../detections/siem-edr/sentinel-teamviewer-process-tree.kql`](../detections/siem-edr/sentinel-teamviewer-process-tree.kql)
+(Microsoft Sentinel / Defender XDR, `DeviceProcessEvents`). The companion
+[`sentinel-teamviewer-unmanaged-exec.kql`](../detections/siem-edr/sentinel-teamviewer-unmanaged-exec.kql)
+covers section 2 (portable/QuickSupport binaries run from unmanaged paths).
+
 ## 2. Unexpected or unauthorized installs / versions
 
 - New TeamViewer installs or services appearing on hosts that should not have them (service

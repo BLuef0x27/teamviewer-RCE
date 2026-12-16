@@ -1,0 +1,47 @@
+// =============================================================================
+// TeamViewer RCE Kit - TeamViewer client spawning a shell / LOLBin
+// Platform : Microsoft Defender XDR (Advanced Hunting) / Microsoft Sentinel
+// Table    : DeviceProcessEvents
+// ATT&CK   : T1219 (Remote Access Software), T1059 (Command & Scripting
+//            Interpreter), T1105 (Ingress Tool Transfer)
+// Purpose  : BEHAVIORAL hunt - NOT a CVE-2026-125690 signature. The chain's
+//            mechanics are not public, so this does NOT detect the exploit.
+//            It surfaces post-exploitation / abuse: a TeamViewer client process
+//            spawning a shell, scripting host or downloader - something a
+//            TeamViewer client almost never does on its own, and the shape a
+//            remote-code-execution outcome tends to take.
+// Tuning   : TeamViewer is legitimate software and some admin workflows drive
+//            scripts through it, so treat every hit as a LEAD, not an alert.
+//            Allow-list known-good operator+session pairs by full command line,
+//            and raise priority when the hit coincides with an inbound session
+//            and a VULNERABLE build (see hunting/HUNTING.md, sections 1 and 5).
+// =============================================================================
+let lookback = 7d;
+let TeamViewerParents = dynamic([
+    "teamviewer.exe", "teamviewer_service.exe", "tv_w32.exe", "tv_x64.exe",
+    "teamviewer_desktop.exe", "teamviewerd", "teamviewer"
+]);
+let ShellsAndLolbins = dynamic([
+    // Windows shells / scripting hosts / download + recon LOLBins
+    "cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe",
+    "mshta.exe", "rundll32.exe", "regsvr32.exe", "certutil.exe", "bitsadmin.exe",
+    "curl.exe", "net.exe", "net1.exe", "whoami.exe", "nltest.exe",
+    // Linux / macOS
+    "sh", "bash", "zsh", "python", "python3", "curl", "wget", "nc", "ncat", "osascript"
+]);
+DeviceProcessEvents
+| where Timestamp > ago(lookback)
+| extend ParentName = tolower(InitiatingProcessFileName), ChildName = tolower(FileName)
+| where ParentName in~ (TeamViewerParents)
+| where ChildName in~ (ShellsAndLolbins)
+| project
+    Timestamp,
+    DeviceName,
+    ParentProcess = InitiatingProcessFileName,
+    ParentCommandLine = InitiatingProcessCommandLine,
+    ChildProcess = FileName,
+    ChildCommandLine = ProcessCommandLine,
+    AccountName = InitiatingProcessAccountName,
+    DeviceId,
+    ReportId
+| sort by Timestamp desc
