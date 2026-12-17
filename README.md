@@ -44,6 +44,7 @@ tools/check_teamviewer_version.py    Cross-platform (stdlib) version-triage scan
 tools/Check-TeamViewerVersion.ps1    Windows version-triage (reads HKLM, read-only)
 tools/tests/                         Unit tests for the version-triage logic
 hunting/HUNTING.md                   Behavioral hunts (remote-access abuse; NOT CVE signatures)
+dashboards/sentinel/                 Microsoft Sentinel workbook charting the two behavioral hunts
 .github/workflows/validate.yml       CI: Python tests + PowerShell lint + YAML sanity
 ```
 
@@ -80,7 +81,8 @@ the scanner through your config-management tool and alert on exit `1`.
 3. **Reduce exposure**: keep connection-approval on, restrict inbound reachability to clients,
    enforce allowlists/2FA, remove legacy installs.
 4. **Hunt** for abuse/post-compromise with `hunting/HUNTING.md` and the ready-to-run
-   Sentinel / Defender XDR KQL in `detections/siem-edr/` — as leads, tuned to baseline.
+   Sentinel / Defender XDR KQL in `detections/siem-edr/` — as leads, tuned to baseline. The
+   `dashboards/` Sentinel workbook charts those hits (import steps in `dashboards/README.md`).
 
 ## Sources
 

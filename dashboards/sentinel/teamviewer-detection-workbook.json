@@ -1,0 +1,157 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "## TeamViewer RCE Kit\nBehavioral hunting for abuse of the TeamViewer clients (CVE-2026-125690) from [teamviewer-RCE](https://github.com/BLuef0x27/teamviewer-RCE). These are **post-exploitation / abuse behaviors, NOT a CVE-2026-125690 signature** \u2014 the chain's mechanics are withheld, so the kit ships no fabricated signature. Treat hits as **leads**, tuned to baseline (see `hunting/HUNTING.md`).\n\nRequires: `DeviceProcessEvents` from the Microsoft Defender XDR connector."
+      },
+      "name": "intro"
+    },
+    {
+      "type": 9,
+      "name": "parameters",
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "style": "pills",
+        "parameters": [
+          {
+            "id": "f2a1c3d4-1111-4a2b-9c3d-000000000001",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 604800000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 259200000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "let TVParents = dynamic([\"teamviewer.exe\",\"teamviewer_service.exe\",\"tv_w32.exe\",\"tv_x64.exe\",\"teamviewer_desktop.exe\",\"teamviewerd\",\"teamviewer\"]);\nlet Shells = dynamic([\"cmd.exe\",\"powershell.exe\",\"pwsh.exe\",\"wscript.exe\",\"cscript.exe\",\"mshta.exe\",\"rundll32.exe\",\"regsvr32.exe\",\"certutil.exe\",\"bitsadmin.exe\",\"curl.exe\",\"net.exe\",\"net1.exe\",\"whoami.exe\",\"nltest.exe\",\"sh\",\"bash\",\"zsh\",\"python\",\"python3\",\"curl\",\"wget\",\"nc\",\"ncat\",\"osascript\"]);\nlet TVBins = dynamic([\"teamviewer.exe\",\"teamviewer_service.exe\",\"tv_w32.exe\",\"tv_x64.exe\",\"teamviewer_desktop.exe\",\"teamviewerqs.exe\",\"teamviewerqs_x64.exe\",\"teamviewerd\",\"teamviewer\"]);\nlet Unmanaged = dynamic([\"\\\\downloads\\\\\",\"\\\\appdata\\\\local\\\\temp\\\\\",\"\\\\temp\\\\\",\"\\\\users\\\\public\\\\\",\"\\\\windows\\\\temp\\\\\",\"/tmp/\",\"/var/tmp/\",\"/dev/shm/\",\"/downloads/\"]);\nlet proc = DeviceProcessEvents\n| where tolower(InitiatingProcessFileName) in~ (TVParents)\n| where tolower(FileName) in~ (Shells);\nlet unmanaged = DeviceProcessEvents\n| where tolower(FileName) in~ (TVBins)\n| where tolower(FolderPath) has_any (Unmanaged);\nlet ProcHits = toscalar(proc | count);\nlet UnmHits = toscalar(unmanaged | count);\nlet Devices = toscalar(union proc, unmanaged | summarize dcount(DeviceName));\ndatatable(Metric: string, Value: long, Order: int) [\n  \"TeamViewer \\u2192 shell/LOLBin hits\", 0, 1,\n  \"Unmanaged/portable TeamViewer exec\", 0, 2,\n  \"Devices affected\", 0, 3\n]\n| extend Value = case(Order == 1, ProcHits, Order == 2, UnmHits, Devices)\n| order by Order asc",
+        "size": 0,
+        "title": "Headline",
+        "timeContextFromParameter": "TimeRange",
+        "queryType": 0,
+        "resourceType": "microsoft.operationalinsights/workspaces",
+        "visualization": "tiles",
+        "tileSettings": {
+          "titleContent": {
+            "columnMatch": "Metric",
+            "formatter": 1
+          },
+          "leftContent": {
+            "columnMatch": "Value",
+            "formatter": 12,
+            "formatOptions": {
+              "palette": "greenRed"
+            },
+            "numberFormat": {
+              "unit": 17,
+              "options": {
+                "style": "decimal",
+                "maximumFractionDigits": 0
+              }
+            }
+          },
+          "showBorder": true
+        }
+      },
+      "name": "tiles"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "title": "TeamViewer process tree (Defender XDR)",
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "let TVParents = dynamic([\"teamviewer.exe\",\"teamviewer_service.exe\",\"tv_w32.exe\",\"tv_x64.exe\",\"teamviewer_desktop.exe\",\"teamviewerd\",\"teamviewer\"]);\nlet Shells = dynamic([\"cmd.exe\",\"powershell.exe\",\"pwsh.exe\",\"wscript.exe\",\"cscript.exe\",\"mshta.exe\",\"rundll32.exe\",\"regsvr32.exe\",\"certutil.exe\",\"bitsadmin.exe\",\"curl.exe\",\"net.exe\",\"net1.exe\",\"whoami.exe\",\"nltest.exe\",\"sh\",\"bash\",\"zsh\",\"python\",\"python3\",\"curl\",\"wget\",\"nc\",\"ncat\",\"osascript\"]);\nlet TVBins = dynamic([\"teamviewer.exe\",\"teamviewer_service.exe\",\"tv_w32.exe\",\"tv_x64.exe\",\"teamviewer_desktop.exe\",\"teamviewerqs.exe\",\"teamviewerqs_x64.exe\",\"teamviewerd\",\"teamviewer\"]);\nlet Unmanaged = dynamic([\"\\\\downloads\\\\\",\"\\\\appdata\\\\local\\\\temp\\\\\",\"\\\\temp\\\\\",\"\\\\users\\\\public\\\\\",\"\\\\windows\\\\temp\\\\\",\"/tmp/\",\"/var/tmp/\",\"/dev/shm/\",\"/downloads/\"]);\nDeviceProcessEvents\n| where tolower(InitiatingProcessFileName) in~ (TVParents)\n| where tolower(FileName) in~ (Shells)\n| summarize count() by ChildProcess = FileName, bin(TimeGenerated, 1h)",
+              "size": 0,
+              "title": "TeamViewer \u2192 shell/LOLBin over time",
+              "timeContextFromParameter": "TimeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "visualization": "timechart"
+            },
+            "name": "proc-chart"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "let TVParents = dynamic([\"teamviewer.exe\",\"teamviewer_service.exe\",\"tv_w32.exe\",\"tv_x64.exe\",\"teamviewer_desktop.exe\",\"teamviewerd\",\"teamviewer\"]);\nlet Shells = dynamic([\"cmd.exe\",\"powershell.exe\",\"pwsh.exe\",\"wscript.exe\",\"cscript.exe\",\"mshta.exe\",\"rundll32.exe\",\"regsvr32.exe\",\"certutil.exe\",\"bitsadmin.exe\",\"curl.exe\",\"net.exe\",\"net1.exe\",\"whoami.exe\",\"nltest.exe\",\"sh\",\"bash\",\"zsh\",\"python\",\"python3\",\"curl\",\"wget\",\"nc\",\"ncat\",\"osascript\"]);\nlet TVBins = dynamic([\"teamviewer.exe\",\"teamviewer_service.exe\",\"tv_w32.exe\",\"tv_x64.exe\",\"teamviewer_desktop.exe\",\"teamviewerqs.exe\",\"teamviewerqs_x64.exe\",\"teamviewerd\",\"teamviewer\"]);\nlet Unmanaged = dynamic([\"\\\\downloads\\\\\",\"\\\\appdata\\\\local\\\\temp\\\\\",\"\\\\temp\\\\\",\"\\\\users\\\\public\\\\\",\"\\\\windows\\\\temp\\\\\",\"/tmp/\",\"/var/tmp/\",\"/dev/shm/\",\"/downloads/\"]);\nDeviceProcessEvents\n| where tolower(InitiatingProcessFileName) in~ (TVParents)\n| where tolower(FileName) in~ (Shells)\n| project TimeGenerated, DeviceName, AccountName = InitiatingProcessAccountName,\n          ParentProcess = InitiatingProcessFileName, ParentCommandLine = InitiatingProcessCommandLine,\n          ChildProcess = FileName, ChildCommandLine = ProcessCommandLine\n| order by TimeGenerated desc\n| take 100",
+              "size": 0,
+              "title": "Latest process-tree hits",
+              "timeContextFromParameter": "TimeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "visualization": "table"
+            },
+            "name": "proc-table"
+          }
+        ]
+      },
+      "name": "process"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "title": "Unmanaged / portable TeamViewer execution",
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "let TVParents = dynamic([\"teamviewer.exe\",\"teamviewer_service.exe\",\"tv_w32.exe\",\"tv_x64.exe\",\"teamviewer_desktop.exe\",\"teamviewerd\",\"teamviewer\"]);\nlet Shells = dynamic([\"cmd.exe\",\"powershell.exe\",\"pwsh.exe\",\"wscript.exe\",\"cscript.exe\",\"mshta.exe\",\"rundll32.exe\",\"regsvr32.exe\",\"certutil.exe\",\"bitsadmin.exe\",\"curl.exe\",\"net.exe\",\"net1.exe\",\"whoami.exe\",\"nltest.exe\",\"sh\",\"bash\",\"zsh\",\"python\",\"python3\",\"curl\",\"wget\",\"nc\",\"ncat\",\"osascript\"]);\nlet TVBins = dynamic([\"teamviewer.exe\",\"teamviewer_service.exe\",\"tv_w32.exe\",\"tv_x64.exe\",\"teamviewer_desktop.exe\",\"teamviewerqs.exe\",\"teamviewerqs_x64.exe\",\"teamviewerd\",\"teamviewer\"]);\nlet Unmanaged = dynamic([\"\\\\downloads\\\\\",\"\\\\appdata\\\\local\\\\temp\\\\\",\"\\\\temp\\\\\",\"\\\\users\\\\public\\\\\",\"\\\\windows\\\\temp\\\\\",\"/tmp/\",\"/var/tmp/\",\"/dev/shm/\",\"/downloads/\"]);\nDeviceProcessEvents\n| where tolower(FileName) in~ (TVBins)\n| where tolower(FolderPath) has_any (Unmanaged)\n| project TimeGenerated, DeviceName, AccountName = InitiatingProcessAccountName,\n          Process = FileName, FolderPath, ProcessCommandLine,\n          InitiatingProcess = InitiatingProcessFileName\n| order by TimeGenerated desc\n| take 100",
+              "size": 0,
+              "title": "TeamViewer binaries from unmanaged paths",
+              "timeContextFromParameter": "TimeRange",
+              "queryType": 0,
+              "resourceType": "microsoft.operationalinsights/workspaces",
+              "visualization": "table"
+            },
+            "name": "unm-table"
+          }
+        ]
+      },
+      "name": "unmanaged"
+    }
+  ],
+  "fallbackResourceIds": [],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}
